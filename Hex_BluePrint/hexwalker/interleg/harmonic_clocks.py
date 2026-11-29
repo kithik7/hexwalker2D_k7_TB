@@ -30,7 +30,7 @@ def clock_pulls(clock_phases: tuple, K: float, a2: float, a3: float) -> tuple:
 
 class HarmonicClockRules(ClockedCruseRules):
     # Cruse rules, 
-    # g and h (clock pull towards the foot and H in BL is how much the clock shifts the foot's liftoff point, earlier if ahead)
+    # g and h (clock pull towards the foot and H is the shape of the pull clock shifts the foot's liftoff point, earlier if ahead)
     #plus clock-to-clock coupling K with harmonics 
 
     strength_specs = {

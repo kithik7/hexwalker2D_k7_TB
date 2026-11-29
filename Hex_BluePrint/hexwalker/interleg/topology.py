@@ -7,6 +7,7 @@ None means the leg has no neighbour in that direction.
 """
 
 LEG_LABELS = ("L1", "L2", "L3", "R1", "R2", "R3")
+LEG_COLOURS = ("#EB4D3D", "#62B769", "#4F9BD3", "#EE7E47", "#79CAC3", "#513997")
 
 # the leg directly behind, on the same side
 POSTERIOR = (1, 2, None, 4, 5, None)

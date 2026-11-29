@@ -28,7 +28,7 @@ MODES = {
     "phase": Mode("phase", PhaseLeg, PhaseCoupling),
     "cruse": Mode("cruse", CruseLeg, CruseRules),
     "cruse_clock": Mode("cruse_clock", ClockedCruseLeg, ClockedCruseRules),
-        "harmonic": Mode("harmonic", ClockedCruseLeg, HarmonicClockRules),
+    "harmonic": Mode("harmonic", ClockedCruseLeg, HarmonicClockRules),
 }
 
 PLANNED_MODES = ()
