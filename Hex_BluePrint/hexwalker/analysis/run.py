@@ -9,8 +9,8 @@ BODY_FILE = PROJECT / "hexwalker" / "body" / "flySilhouette.mat"
 RUNS_DIR = PROJECT / "runs"
 
 
-def run_and_record(name, mode="phase", start="tripod", seed=0, n_ticks=1000,
-                   dt=0.02, strengths="default", speed=None, target_noise=0.0, clock_noise=0.0):
+def run_and_record(name, mode="phase", start="tripod", seed=0, n_ticks=None,
+                   n_cycles=50, dt=0.02, strengths="default", speed=None, target_noise=0.0, clock_noise=0.0):
     np.random.seed(seed)
     body = InsectBody(str(BODY_FILE))
     walker = HexWalker(1, body, np.array([0.0, 0.0, 0.0]), 0.0, dt,
@@ -26,6 +26,8 @@ def run_and_record(name, mode="phase", start="tripod", seed=0, n_ticks=1000,
         walker.set_speed(speed)
     walker.set_target_noise(target_noise)
     walker.set_clock_noise(clock_noise)
+    if n_ticks is None:
+        n_ticks = round(n_cycles * walker.legs[0].cycle_ticks)
 
     recorder = Recorder(walker, seed=seed)
     recorder.record()

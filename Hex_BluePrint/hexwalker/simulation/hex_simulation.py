@@ -20,10 +20,13 @@ from hexwalker.core.hex_walker import HexWalker
 from hexwalker.analysis.recorder import Recorder
 from hexwalker.analysis.run import RUNS_DIR, free_path
 from hexwalker.modes import MODES
+from hexwalker.interleg.topology import LEG_COLOURS
 
 # ticks computed per drawn frame: 5 ticks x 2 ms = 10 ms of fly time per frame,
 # about 10x slow motion when a frame takes about 100 ms to draw
 TICKS_PER_FRAME = 2 #25x slower with a 100ms frame 
+ELLIPSE_POINTS = 50 #last 50 touchdown and liftoff points considered for the ellipses in the GUI
+
 
 class HexSimulation: 
     def __init__(
@@ -56,7 +59,7 @@ class HexSimulation:
         self.ax.set_xlim(-self.world_size / 2, self.world_size / 2)
         self.ax.set_ylim(-self.world_size / 2, self.world_size / 2)
         self.ax.set_aspect('equal')
-        self.ax.set_facecolor('#f5f5f0')
+        self.ax.set_facecolor('white')
         self.ax.grid(True, alpha= 0.2)
         self.ax.set_autoscale_on(False)
         self.ax.set_xlabel(f'body lengths (Bl)', fontsize=8)
@@ -73,7 +76,9 @@ class HexSimulation:
         self.map_unwrapped = False
 
         #history table for footfall
-        self.footfall_length = 100
+        self.footfall_length = 300 #around 8 step cycles 
+        #cycles_shown in strip = footfall_length/cycle_ticks, dependent on speed 
+        #fewer tick cycles shown when walker is slow 
         self.footfall_buffer = np.zeros((11, self.footfall_length))
         self.footfall_order = [0, 1, 2, 3, 4, 5] 
         self.footfall_black_is_stance = False
@@ -128,21 +133,21 @@ class HexSimulation:
 
         # noisy AEP and PEP distribution clouds 
         self.aep_scatter = [
-            self.ax.plot([], [], 'o', color='#e8000b', markersize=2, alpha=0.4)[0]
-            for _ in range(6)
+            self.ax.plot([], [], 'o', markerfacecolor='none' ,markeredgecolor=LEG_COLOURS[i], markersize=4)[0]
+            for i in range(6)
         ]
         self.pep_scatter = [
-            self.ax.plot([], [], 's', color='#3B8BD4', markersize=2, alpha=0.4)[0]
-            for _ in range(6)
+            self.ax.plot([], [], 's', markerfacecolor='none', markeredgecolor=LEG_COLOURS[i], markersize=4)[0]
+            for i in range(6)
         ]
         self.aep_ellipses = [
             Ellipse((0, 0), width=0.1, height=0.1, angle=0,
-                fill=False, edgecolor='#e8000b', linewidth=1.5, alpha=0.8, visible=False)
+                fill=False, edgecolor='black', linewidth=1.5, zorder=5, visible=False)
             for _ in range(6)
         ]
         self.pep_ellipses = [
         Ellipse((0, 0), width=0.1, height=0.1, angle=0,
-            fill=False, edgecolor='#3B8BD4', linewidth=1.5, alpha=0.8, visible=False)
+            fill=False, edgecolor='black', linewidth=1.5, zorder=5, visible=False)
         for _ in range(6)
         ]
         for e in self.aep_ellipses + self.pep_ellipses:
@@ -151,8 +156,8 @@ class HexSimulation:
         #workspace circles 
         self.workspace_circles = [ 
             plt.Circle((0,0), 0.06, fill=False,
-                       color='#3B8BD4', linewidth=1.5, alpha=0.6)
-            for _ in range(6)
+                       color=LEG_COLOURS[i], linewidth=1.5, alpha=0.6)
+            for i in range(6)
 
         ]
         for circle in self.workspace_circles: 
@@ -274,6 +279,10 @@ class HexSimulation:
         )
         self.walker.set_target_noise(self.noise_slider.val)
         self.walker.set_clock_noise(self.clock_noise_slider.val)
+        has_clocks = self.walker.mode.name != "cruse"
+        self.clock_noise_slider.ax.set_visible(has_clocks)
+        if not has_clocks:
+            self.walker.set_clock_noise(0.0)
         self.walker.set_speed(self.speed_slider.val)
         self.walker.set_curve_angle(self.curve_slider.val)
         self.recorder = Recorder(self.walker, seed=None)
@@ -418,11 +427,11 @@ class HexSimulation:
 
         ms_per_tick = self.recorder.settings["ms_per_tick"]
         self.time_label.set_text(
-            f"fly time {frame * ms_per_tick / 1000:.2f} s, "
+            f"fly time {self.tick_count * ms_per_tick / 1000:.2f} s, "
             f"{TICKS_PER_FRAME * ms_per_tick:.0f} ms per frame"
         )
-        self.footfall_image.set_extent((frame - self.footfall_length + 1, frame + 1, 10.5, -0.5))
-        self.footfall_ax.set_xlim(max(0, frame - self.footfall_length + 1), max(self.footfall_length, frame + 1))
+        self.footfall_image.set_extent((self.tick_count - self.footfall_length + 1, frame + 1, 10.5, -0.5))
+        self.footfall_ax.set_xlim(max(0, self.tick_count - self.footfall_length + 1), max(self.footfall_length, frame + 1))
         self.footfall_image.set_data(self.footfall_buffer)
 
     
@@ -448,7 +457,7 @@ class HexSimulation:
                 aep_arr = np.array([
                     self.walker.legs[i].frame.to_world(
                         np.append(p[:2] + self.walker.legs[i].workspace_centre[:2], 0.0))[:2]
-                    for p in geom.landing_position_history[-20:]
+                    for p in geom.landing_position_history[-ELLIPSE_POINTS:]
                 ])
                 self.aep_scatter[i].set_data(aep_arr[:, 0], aep_arr[:, 1])
     
@@ -460,7 +469,7 @@ class HexSimulation:
                     eigenvalues = eigenvalues[order]
                     eigenvectors = eigenvectors[:, order]
                     angle = np.degrees(np.arctan2(*eigenvectors[:, 0][::-1]))
-                    width, height = 2 * np.sqrt(np.abs(eigenvalues)) 
+                    width, height = 4 * np.sqrt(np.abs(eigenvalues)) #2SD ELLIPSES WAS ONE BEFORE
                     self.aep_ellipses[i].set_center(mean)
                     self.aep_ellipses[i].set_width(width)
                     self.aep_ellipses[i].set_height(height)
@@ -470,7 +479,7 @@ class HexSimulation:
                 pep_arr = np.array([
                     self.walker.legs[i].frame.to_world(
                         np.append(p[:2] + self.walker.legs[i].workspace_centre[:2], 0.0))[:2]
-                    for p in geom.liftoff_position_history[-20:]
+                    for p in geom.liftoff_position_history[-ELLIPSE_POINTS:]
                 ])
                 self.pep_scatter[i].set_data(pep_arr[:, 0],pep_arr[:, 1])
 
@@ -482,7 +491,7 @@ class HexSimulation:
                     eigenvalues = eigenvalues[order]
                     eigenvectors = eigenvectors[:, order]
                     angle = np.degrees(np.arctan2(*eigenvectors[:, 0][::-1]))
-                    width, height = 2 * np.sqrt(np.abs(eigenvalues)) 
+                    width, height = 4 * np.sqrt(np.abs(eigenvalues)) 
                     self.pep_ellipses[i].set_center(mean)
                     self.pep_ellipses[i].set_width(width)
                     self.pep_ellipses[i].set_height(height)

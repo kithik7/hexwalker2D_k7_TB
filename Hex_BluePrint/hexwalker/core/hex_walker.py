@@ -76,7 +76,7 @@ class HexWalker:
                 leg_label=leg_labels[i],
                 origin=origin,
                 workspace_centre=np.append(WORKSPACE_OFFSETS[i], 0.0),
-                workspace_radius=0.2,
+                workspace_radius=0.25,
                 dt = self.dt,
             )
             self.legs.append(leg)
