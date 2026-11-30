@@ -21,12 +21,14 @@ from hexwalker.analysis.recorder import Recorder
 from hexwalker.analysis.run import RUNS_DIR, free_path
 from hexwalker.modes import MODES
 from hexwalker.interleg.topology import LEG_COLOURS
+from hexwalker.analysis.workspace_area import WORKSPACE_BLOB_MARGIN, workspace_blob_outline
+from collections import deque
 
 # ticks computed per drawn frame: 5 ticks x 2 ms = 10 ms of fly time per frame,
 # about 10x slow motion when a frame takes about 100 ms to draw
 TICKS_PER_FRAME = 2 #25x slower with a 100ms frame 
 ELLIPSE_POINTS = 50 #last 50 touchdown and liftoff points considered for the ellipses in the GUI
-
+WORKSPACE_BLOB_TICKS = 300 #recent foot positions per leg used for workspace blobs 
 
 class HexSimulation: 
     def __init__(
@@ -52,7 +54,7 @@ class HexSimulation:
 
         #create figure and its axes 
         self.fig = plt.figure(figsize=(14, 8))
-        grid = self.fig.add_gridspec(2, 2, width_ratios=[1, 1], height_ratios=[1.3, 1])
+        grid = self.fig.add_gridspec(2, 2, width_ratios=[1, 1], height_ratios=[1, 1.2])
         self.ax = self.fig.add_subplot(grid[:, 0])
         self.traj_ax = self.fig.add_subplot(grid[0, 1])
         self.footfall_ax = self.fig.add_subplot(grid[1, 1])
@@ -76,12 +78,12 @@ class HexSimulation:
         self.map_unwrapped = False
 
         #history table for footfall
-        self.footfall_length = 300 #around 8 step cycles 
+        self.footfall_length = 150 #around 4 step cycles at 0.02 speed
         #cycles_shown in strip = footfall_length/cycle_ticks, dependent on speed 
         #fewer tick cycles shown when walker is slow 
         self.footfall_buffer = np.zeros((11, self.footfall_length))
         self.footfall_order = [0, 1, 2, 3, 4, 5] 
-        self.footfall_black_is_stance = False
+        self.footfall_black_is_stance = False #white is stance
 
         self._setup_simulation_painter()       
         self._build_walker(mode)
@@ -153,15 +155,14 @@ class HexSimulation:
         for e in self.aep_ellipses + self.pep_ellipses:
             self.ax.add_patch(e)
 
-        #workspace circles 
-        self.workspace_circles = [ 
-            plt.Circle((0,0), 0.06, fill=False,
-                       color=LEG_COLOURS[i], linewidth=1.5, alpha=0.6)
+        #workspace blobs: the outline of where each foot has recently been
+        self.workspace_blobs = [
+            plt.Polygon([[0, 0]], closed=True, facecolor=LEG_COLOURS[i],
+                        edgecolor=LEG_COLOURS[i], alpha=0.25, linewidth=1, zorder=1)
             for i in range(6)
-
         ]
-        for circle in self.workspace_circles: 
-            self.ax.add_patch(circle)
+        for blob in self.workspace_blobs:
+            self.ax.add_patch(blob)
 
         #stability polygon 
         self.stability_polygon = plt.Polygon(
@@ -203,9 +204,11 @@ class HexSimulation:
             cmap=ListedColormap(['white', 'black']), vmin=0, vmax=1,
             extent=(0, self.footfall_length, 10.5, -0.5))
         self.footfall_ax.set_yticks(range(0, 11, 2))
-        self.footfall_ax.set_yticklabels(['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], fontsize=8)
-        self.footfall_ax.set_xlabel('Time [ticks]', fontsize=8)
-        self.footfall_ax.tick_params(axis='x', labelsize=8)
+        self.footfall_ax.set_yticklabels(['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], fontsize=11)
+        for label, colour in zip(self.footfall_ax.get_yticklabels(), LEG_COLOURS):
+            label.set_color(colour)
+        self.footfall_ax.set_xlabel('Time [ticks, 1 tick = 2ms]', fontsize=10)
+        self.footfall_ax.tick_params(axis='x', labelsize=10)
         self.footfall_ax.spines[['top', 'right', 'left']].set_visible(False)
         for k in range(6):
             self.footfall_ax.axhspan(2 * k - 0.5, 2 * k + 0.5, facecolor='none', edgecolor='black', linewidth=0.8)
@@ -296,6 +299,7 @@ class HexSimulation:
     def _reset_traces(self) -> None:
         """Clear everything drawn from the previous walker."""
         self.tick_count = 0
+        self.foot_history = [deque(maxlen=WORKSPACE_BLOB_TICKS) for _ in range(6)]
         self.unwrapped_x, self.unwrapped_y = [], []
         self.wrapped_x, self.wrapped_y = [], []
         self.footfall_buffer[:] = 0
@@ -418,7 +422,10 @@ class HexSimulation:
             self.tick_count += 1
             self.walker.update()
             self.recorder.record()
-            # the footfall strip gets every tick, not only the drawn ones
+            for leg, history in zip(self.walker.legs, self.foot_history):
+                # foot position relative to the body: attachment point plus foot in leg frame
+                history.append(leg.origin[:2] + leg.tarsus_position[:2])
+            # the footfall strip gets two columns added per frame
             self.footfall_buffer = np.roll(self.footfall_buffer, -1, axis=1)
             self.footfall_buffer[0::2, -1] = [self.walker.legs[i].ground_contact == self.footfall_black_is_stance for i in self.footfall_order]
         body_pos = self.walker.body_position.copy()
@@ -430,8 +437,8 @@ class HexSimulation:
             f"fly time {self.tick_count * ms_per_tick / 1000:.2f} s, "
             f"{TICKS_PER_FRAME * ms_per_tick:.0f} ms per frame"
         )
-        self.footfall_image.set_extent((self.tick_count - self.footfall_length + 1, frame + 1, 10.5, -0.5))
-        self.footfall_ax.set_xlim(max(0, self.tick_count - self.footfall_length + 1), max(self.footfall_length, frame + 1))
+        self.footfall_image.set_extent((self.tick_count - self.footfall_length + 1, self.tick_count + 1, 10.5, -0.5))
+        self.footfall_ax.set_xlim(max(0, self.tick_count - self.footfall_length + 1), max(self.footfall_length, self.tick_count + 1))
         self.footfall_image.set_data(self.footfall_buffer)
 
     
@@ -496,8 +503,22 @@ class HexSimulation:
                     self.pep_ellipses[i].set_width(width)
                     self.pep_ellipses[i].set_height(height)
                     self.pep_ellipses[i].angle = angle
-            self.workspace_circles[i].center = (geom.workspace_centre[0], geom.workspace_centre[1])
-            self.workspace_circles[i].radius = geom.workspace_radius
+
+            if self.foot_history[i]:
+                # recent foot path plus the touchdowns and liftoffs shown as a
+                # scatter, so every drawn AEP and PEP point lies inside the blob
+                leg = self.walker.legs[i]
+                base = leg.origin[:2] + leg.workspace_centre[:2]
+                events = [base + p[:2] for p in
+                        geom.landing_position_history[-ELLIPSE_POINTS:]
+                        + geom.liftoff_position_history[-ELLIPSE_POINTS:]]
+                targets = [leg.origin[:2] + leg.noisy_anterior_extreme_position[:2],
+                            leg.origin[:2] + leg.noisy_posterior_extreme_position[:2]]
+                points = np.array(list(self.foot_history[i]) + events + targets)
+                hull = workspace_blob_outline(points, WORKSPACE_BLOB_MARGIN)
+                world = [self.walker.body_frame.to_world(np.append(p, 0.0))[:2]
+                            for p in hull]
+                self.workspace_blobs[i].set_xy(world)
 
         # body outline
         outline_local = np.column_stack([
