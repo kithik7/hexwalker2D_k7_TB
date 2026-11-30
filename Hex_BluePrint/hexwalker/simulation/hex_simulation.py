@@ -535,7 +535,8 @@ class HexSimulation:
         if len(grounded) >= 3:
             hull = ConvexHull(grounded[:, :2])
             self.stability_polygon.set_xy(grounded[hull.vertices, :2])
-
+        else:
+            self.stability_polygon.set_visible(False)
         # body coordinate axes
         angle = self.walker.body_orientation
         axis_length = 0.12 #BL
