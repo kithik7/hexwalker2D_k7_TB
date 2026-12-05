@@ -496,7 +496,7 @@ class HexSimulation:
                     eigenvalues, eigenvectors = np.linalg.eigh(cov)
                     order = eigenvalues.argsort()[::-1]
                     eigenvalues = eigenvalues[order]
-                    eigenvectors = eigenvectors[:, order]
+                    eigenvectors = eigenvectors[:, order] 
                     angle = np.degrees(np.arctan2(*eigenvectors[:, 0][::-1]))
                     width, height = 4 * np.sqrt(np.abs(eigenvalues)) 
                     self.pep_ellipses[i].set_center(mean)
