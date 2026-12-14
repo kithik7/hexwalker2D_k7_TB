@@ -93,7 +93,7 @@ class HexSimulation:
         #update tarsus markers with ground contact color scheme switching 
         self.tarsus_markers = [
             self.ax.plot([], [], 'o', markersize=8, 
-                     markerfacecolor='#00e64d', markeredgecolor='black')[0] 
+                     markerfacecolor='#00e64d', markeredgecolor='black', zorder=6)[0] 
             for _ in range(6)
         ]
     
