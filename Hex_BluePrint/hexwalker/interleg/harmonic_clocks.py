@@ -43,7 +43,7 @@ class HarmonicClockRules(ClockedCruseRules):
     def __init__(self, legs: list) -> None: 
         super().__init__(legs)
         self.default_strengths = {
-            **self.default_strengths, "K": -0.5, "a2": 0.0, "a3": 0.0,
+            **self.default_strengths, "K": -0.01, "a2": 0.0, "a3": 0.0,
         }
         self.strengths = {name: 0.0 for name in self.default_strengths}
 

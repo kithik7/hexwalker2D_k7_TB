@@ -128,7 +128,7 @@ class ClockedCruseRules(CruseRules):
     def __init__(self, legs: list) -> None:
         super().__init__(legs)
         self.default_strengths = {
-            **self.default_strengths, "g": 0.4, "h": 0.02,
+            **self.default_strengths, "g": 0.04, "h": 0.02,
         }
         self.strengths = {name: 0.0 for name in self.default_strengths}
 
