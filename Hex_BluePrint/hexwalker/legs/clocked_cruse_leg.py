@@ -32,7 +32,7 @@ class ClockedCruseLeg(CruseLeg):
     def _update_timing(self) -> None:
         super()._update_timing()
         # the clock's own tempo: one lap per step cycle
-        self.clock.omega = FULL_CYCLE / (self.cycle_ticks * self.dt)
+        self.clock.omega = FULL_CYCLE / (self.cycle_ticks)
 
     def _tarsus_from_phase(self) -> None:
         super()._tarsus_from_phase()
@@ -50,5 +50,5 @@ class ClockedCruseLeg(CruseLeg):
         lean = h * np.sin(phi - psi)
         pull = g * np.sin(psi - phi) + clock_pull
         landed = super().update(liftoff_shift + lean)
-        self.clock.advance(self.dt, pull)
+        self.clock.advance(pull)
         return landed

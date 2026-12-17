@@ -116,21 +116,19 @@ class CruseRules:
         for leg, shift in zip(self.legs, self.shifts()):
             leg.update(shift)
 
-    
-
 class ClockedCruseRules(CruseRules):
     # Cruse rules plus the clock dial: g (listen) and h (lean).
 
     strength_specs = {
         **CruseRules.strength_specs,
-        "g": ("g listen", 0.0, 10.0, 0.1),
+        "g": ("g listen", 0.0, 0.2, 0.002),
         "h": ("h lean", 0.0, 0.1, 0.005),
     }
 
     def __init__(self, legs: list) -> None:
         super().__init__(legs)
         self.default_strengths = {
-            **self.default_strengths, "g": 2.0, "h": 0.02,
+            **self.default_strengths, "g": 0.4, "h": 0.02,
         }
         self.strengths = {name: 0.0 for name in self.default_strengths}
 

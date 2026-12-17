@@ -20,9 +20,7 @@ class Clock:
         self.omega = omega
         self.phase = phase % FULL_CYCLE
 
-    def advance(self, dt: float, pull: float = 0.0,
+    def advance(self, pull: float = 0.0,
                 nudge: float = 0.0) -> None:
-        #One tick: own tempo + pull * dt + plus any nudge.
-        self.phase = (
-            self.phase + dt * (self.omega + pull) + nudge
-        ) % FULL_CYCLE
+        #One tick: own tempo + pull + plus any nudge.
+        self.phase = (self.phase + self.omega + pull + nudge) % FULL_CYCLE

@@ -112,7 +112,6 @@ class HexWalker:
             angle=self.body_orientation,
         )
 
-
     def _calculate_displacement(self) -> tuple:
         grounded_legs = [leg for leg in self.legs if leg.ground_contact and np.linalg.norm(leg.last_step) > 0]
         if len(grounded_legs) < 2:

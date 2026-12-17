@@ -35,7 +35,7 @@ class HarmonicClockRules(ClockedCruseRules):
 
     strength_specs = {
         **ClockedCruseRules.strength_specs,
-        "K": ("K clocks", -2.0, 2.0, 0.05),
+        "K": ("K clocks", -0.04, 0.04, 0.001), #lowest, highest, how much change per slider click 
         "a2": ("a2 harmonic", 0.0, 1.0, 0.05),
         "a3": ("a3 harmonic", 0.0, 1.0, 0.05),
     }
